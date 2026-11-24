@@ -133,7 +133,12 @@ const UL={sc_purple:'Purple scoop (¾ oz)',sc_red:'Red scoop (1⅓ oz)',sc_green
 const CATS=['protein','cheese','egg','bread','other'];
 const GROUPS=['Brunch','Pancakes','Pizza','Salads','Plates','Sandwiches','Minis','Pragel','Pasta','Soups','Deli','Sides','Modifiers'];
 const T={
- team:['Team','Ekip'],inv:['Invoices','Faturalar'],noPerm:['You do not have permission for this.','Bunun için yetkin yok.'],
+ team:['Team','Ekip'],perT:['Saved periods','Kayıtlı dönemler'],perHint:['Square reports that cover several days (for example the days one prep has to last). They are kept as one total each and do not change the daily sales the forecast uses.','Birkaç günü kapsayan Square raporları (örneğin bir prep\'in yetmesi gereken günler). Her biri tek bir toplam olarak durur, tahminin kullandığı günlük satışları değiştirmez.'],
+ perSave:['Save as a period','Dönem olarak kaydet'],perSaved:['Saved as a period','Dönem olarak kaydedildi'],perNone:['No saved periods yet. Upload a report that covers several days and press “Save as a period”.','Henüz kayıtlı dönem yok. Birkaç günü kapsayan bir rapor yükleyip “Dönem olarak kaydet”e bas.'],
+ perDays:['days','gün'],perFiles:['files','dosya'],perShow:['Show usage','Kullanımı göster'],perDel:['Delete','Sil'],perCmp:['Compare an item across periods','Bir ürünü dönemler arasında karşılaştır'],
+ perItem:['Item','Ürün'],perPeriod:['Period','Dönem'],perAmt:['Used','Kullanılan'],perDay:['Per day','Günlük'],perAvg:['Average per period','Dönem başına ortalama'],perAvgDay:['Average per day','Günlük ortalama'],
+ perEnd:['The end date is not counted: a report from Mon 2 to Fri 6 is Monday to Thursday, 4 days.','Bitiş günü sayılmaz: Pzt 2 – Cum 6 raporu Pazartesi–Perşembe, 4 gündür.'],perNext:['Next file','Sıradaki dosya'],perStart:['Average, periods starting','Ortalama, başlangıç günü'],perOf:['file','dosya'],
+inv:['Invoices','Faturalar'],noPerm:['You do not have permission for this.','Bunun için yetkin yok.'],
  signIn:['Sign in','Giriş yap'],email:['Email','E-posta'],password:['Password','Şifre'],forgot:['Forgot your password?','Şifremi unuttum'],
  resetSent:['If this address is on the team, a reset link is on its way.','Bu adres ekipteyse şifre sıfırlama bağlantısı gönderildi.'],
  badLogin:['Email or password is wrong.','E-posta ya da şifre yanlış.'],setPw:['Choose your password','Şifreni belirle'],newPw:['New password (at least 8 characters)','Yeni şifre (en az 8 karakter)'],
@@ -192,7 +197,7 @@ const T={
  resetAll:['Reset everything to starting data','Her şeyi başlangıç verisine döndür'],check:['check portion','porsiyonu kontrol et']
 };
 const DAYS={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],tr:['Paz','Pzt','Sal','Çar','Per','Cum','Cmt']};
-let S,tab='sales',setTab='recipes',openX={},sFrom,sTo,selRec='croben',salesDate,cats={protein:true,cheese:true,egg:true,bread:true,other:false},msg='',delArm='',picked={},planStep='fc',openG={},detail=false,imp=null,useFile=null;
+let impQ=[],cmpItem='',S,tab='sales',setTab='recipes',openX={},sFrom,sTo,selRec='croben',salesDate,cats={protein:true,cheese:true,egg:true,bread:true,other:false},msg='',delArm='',picked={},planStep='fc',openG={},detail=false,imp=null,useFile=null;
 const t=k=>T[k]?T[k][S.lang==='tr'?1:0]:k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -310,7 +315,7 @@ function modeSel(d,sp){return `<select aria-label="${t('mode')}" data-act="tagMo
 
 function viewSales(){if(sTo<sFrom)sTo=sFrom;if(sFrom===sTo)salesDate=sFrom;const d=salesDate,ids=menuIds(),day=S.sales[d]||{},tot=ids.reduce((a,id)=>a+(day[id]||0),0),sp=special(d),today=fmt(new Date());
  let h=S.sample?`<div class="banner"><span>${t('sample')}</span><button class="btn sm" data-act="clearSample">${t('clearSample')}</button></div>`:'';
- h+=`<section class="card"><h2>${t('impT')}</h2><p class="hint">${t('impHint')}</p><input type="file" id="imp-file" accept=".csv,text/csv,.pdf,application/pdf" data-act="impFile" aria-label="${t('impT')}">${msg&&!imp?`<p class="muted">${esc(msg)}</p>`:''}${imp?impView():''}</section>`;
+ h+=`<section class="card"><h2>${t('impT')}</h2><p class="hint">${t('impHint')}</p><input type="file" id="imp-file" multiple accept=".csv,text/csv,.pdf,application/pdf" data-act="impFile" aria-label="${t('impT')}">${msg&&!imp?`<p class="muted">${esc(msg)}</p>`:''}${imp?impView():''}</section>`;
  const multi=sFrom!==sTo,dates=[];{let x=sFrom;for(let i=0;i<370&&x<=sTo;i++){dates.push(x);x=addD(x,1)}}
  const tt={};let days=0;dates.forEach(x=>{const dy=S.sales[x];if(dy&&Object.keys(dy).length){days++;for(const k in dy)tt[k]=(tt[k]||0)+dy[k]}});const tot2=r1(Object.values(tt).reduce((a,b)=>a+b,0));
  h+=`<section class="card"><div class="head"><h2>${multi?t('rangeT'):t('daySales')}</h2><span class="pill">${(multi?tot2:tot).toLocaleString()} ${t('dayTotal')}${multi?' · '+days+' '+t('rangeDays'):''}</span></div><div class="row">
@@ -366,18 +371,23 @@ async function readPdf(name,buf){await loadPdfJs();const doc=await pdfjsLib.getD
    if(!A)return;const row=mode==='mod'?{name:A+' · '+B,cat:A,qty:r.qty,date:null,mod:1}:{name:A,cat:'',qty:r.qty,date:null};if(r.qty>0)rows.push(row);pend.push(row)})}
  pend.forEach(p=>{if(!p.mod&&!p.cat)p.cat='?'});if(grand!=null){const s2=rows.filter(r=>!r.mod).reduce((x,y)=>x+y.qty,0);checks.push({cat:'TOTAL',sum:s2,tot:grand,ok:Math.abs(s2-grand)<0.001})}
  if(!rows.length)return null;return {file:name,rows,hasDates:false,from,to,checks}}
+function loadImp(f){if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){msg=t('pdfWait');imp=null;render(true);f.arrayBuffer().then(b=>readPdf(f.name,b)).then(x=>{imp=x;msg=x?'':t('impErr')}).catch(()=>{imp=null;msg=t('pdfErr')}).then(()=>render(true));return}
+ const fr=new FileReader();fr.onload=()=>{imp=readImport(f.name,String(fr.result));msg=imp?'':t('impErr');render(true)};fr.readAsText(f)}
+function nextImp(){if(impQ.length){const f=impQ.shift();setTimeout(()=>loadImp(f),0)}}
+function perDays(p){const n=Math.round((new Date(p.to+'T12:00')-new Date(p.from+'T12:00'))/864e5);return n>0?n:1}
+function perDem(p){const dem={};for(const f in p.files||{}){const d=p.files[f].dem||{};for(const k in d)dem[k]=(dem[k]||0)+d[k]}return dem}
 function resolve(r){const k=norm(r.name);let v=S.map[k];if(v===undefined){v=menuIds().find(i=>norm(S.recs[i].name)===k)||ALIAS[k];if(v===undefined)v=r.cat==='?'||KIT.has(norm(r.cat))?null:'auto'}if(v&&v!=='x'&&v!=='auto'&&!S.recs[v.split('*')[0]])v=null;return v}
 function eggFactor(){let a=0,b=0;imp.rows.forEach(r=>{const v=resolve(r);if(v==='side1')a+=r.qty;if(v==='side2')b+=r.qty});return a+b?(a+2*b)/(a+b):1.5}
 function impDem(){const dem={},ef=eggFactor();imp.rows.forEach(r=>{const v=resolve(r);if(!v||v==='x'||v==='auto')return;const a=v.split('*');dem[a[0]]=(dem[a[0]]||0)+r.qty*(+a[1]||1)*(a[0]==='eggscr'?ef:1)});return dem}
 function impView(){const R=imp.rows.map((r,n)=>({r,n,v:resolve(r)})),tot=R.reduce((a,x)=>a+x.r.qty,0),ok=R.filter(x=>x.v&&x.v!=='x'&&x.v!=='auto'),wait=R.filter(x=>x.v===null),ign=R.filter(x=>x.v==='x'),auto=R.filter(x=>x.v==='auto');
  const okQ=ok.reduce((a,x)=>a+x.r.qty*(+x.v.split('*')[1]||1),0),multi=!imp.hasDates&&imp.from!==imp.to,ids=menuIds();
  let h=`<div class="tiles"><div class="tile"><span>${t('impAll')}</span><b>${tot.toLocaleString()}</b></div><div class="tile"><span>${t('impOk')}</span><b>${r1(okQ).toLocaleString()}</b></div><div class="tile"><span>${t('impIgn')}</span><b>${(ign.length+auto.length)}</b></div><div class="tile"><span>${t('impWait')}</span><b>${wait.length}</b>${wait.length?`<span class="pill crit" style="margin-top:4px">!</span>`:''}</div></div>`;
- h+=`<p class="hint"><b>${esc(imp.file)}</b>${imp.from?' · '+imp.from+' → '+imp.to:''} · ${auto.length} ${t('impAuto')}.</p>`;
+ h+=`<p class="hint"><b>${esc(imp.file)}</b>${imp.from?' · '+imp.from+' → '+imp.to:''} · ${auto.length} ${t('impAuto')}.${impQ.length?` <span class="pill">+${impQ.length} ${t('perOf')}</span>`:''}</p>`;
  if(imp.checks){const bad=imp.checks.filter(c=>!c.ok);h+=bad.length?`<div class="banner" style="background:var(--crit-bg);color:var(--crit)"><span><b>${t('chkBad')}</b> ${bad.map(c=>esc(c.cat)+': '+c.sum+' ≠ '+c.tot).join(' · ')}</span></div>`:`<p class="hint"><span class="pill">✓</span> ${t('chkOk')} (${imp.checks.length})</p>`}
  if(!imp.hasDates)h+=`<div class="row"><label class="f">${t('from')}<input type="date" id="i-from" data-act="impDate" data-k="from" value="${imp.from}"></label><label class="f">${t('to')}<input type="date" id="i-to" data-act="impDate" data-k="to" value="${imp.to}"></label></div>`;
  h+=`<h2>${t('impRowsT')}</h2><div class="scroll"><table><thead><tr><th>${t('sq')}</th><th>${t('qty')}</th><th>${t('appItem')}</th><th></th></tr></thead><tbody>`;
  wait.concat(ok,ign).forEach(x=>{const a=x.v&&x.v!=='x'?x.v.split('*'):[x.v||''];h+=`<tr><td>${esc(x.r.name)}<br><span class="muted" style="font-size:13px">${esc(x.r.cat)}</span></td><td class="num"><b>${x.r.qty}</b></td><td><select class="${x.v===null?'ov':''}" aria-label="${esc(x.r.name)}" data-act="imap" data-n="${x.n}"><option value="">— ${t('choose')} —</option><option value="x"${x.v==='x'?' selected':''}>${t('skip')}</option>${ids.map(i=>`<option value="${i}"${a[0]===i?' selected':''}>${esc(S.recs[i].name)}</option>`).join('')}</select></td><td>${x.v&&x.v!=='x'?`<select aria-label="${t('halfP')}" data-act="ifac" data-n="${x.n}"><option value="1">${t('full')}</option><option value="0.5"${a[1]==='0.5'?' selected':''}>${t('halfP')}</option></select>`:''}</td></tr>`});
- h+=`</tbody></table></div>${wait.length?`<p class="hint">${t('impNeed')}</p>`:multi?`<p class="hint">${t('impNoDay')}</p>`:''}<div class="row">${wait.length?`<button class="btn" data-act="ignoreRest">${t('ignoreRest')} (${wait.length})</button>`:''}<button class="btn pri" data-act="impUse"${wait.length?' disabled':''}>${t('impUse')} →</button><button class="btn pri" data-act="impSave"${wait.length||multi||(!imp.hasDates&&!imp.from)?' disabled':''}>${t('impSave')}</button><button class="btn" data-act="impClose">${t('impClose')}</button></div>`;return h}
+ h+=`</tbody></table></div>${wait.length?`<p class="hint">${t('impNeed')}</p>`:multi?`<p class="hint">${t('impNoDay')}</p>`:''}<div class="row">${wait.length?`<button class="btn" data-act="ignoreRest">${t('ignoreRest')} (${wait.length})</button>`:''}<button class="btn pri" data-act="impUse"${wait.length?' disabled':''}>${t('impUse')} →</button>${multi?`<button class="btn pri" data-act="impPeriod"${wait.length||!imp.from||!imp.to?' disabled':''}>${t('perSave')}</button>`:`<button class="btn pri" data-act="impSave"${wait.length||(!imp.hasDates&&!imp.from)?' disabled':''}>${t('impSave')}</button>`}<button class="btn" data-act="impClose">${t('impClose')}</button></div>`;return h}
 function viewUse(){if(sTo<sFrom)sTo=sFrom;const ids=menuIds(),dem={};let sold=0,d=sFrom,cost=0,noP=0;
  for(let i=0;i<92&&d<=sTo;i++){const dy=S.sales[d]||{};ids.forEach(id=>{if(dy[id]){dem[id]=(dem[id]||0)+dy[id];sold+=dy[id]}});d=addD(d,1)}
  if(useFile){for(const k in dem)delete dem[k];Object.assign(dem,useFile.dem);sold=r1(Object.values(dem).reduce((a,b)=>a+b,0))}
@@ -390,10 +400,22 @@ function viewUse(){if(sTo<sFrom)sTo=sFrom;const ids=menuIds(),dem={};let sold=0,
  h+=`<section class="card"><h2>${t('useT')}</h2><p class="hint">${t('useHint')}</p><div class="row"><label class="f">${t('from')}<input type="date" id="u-from" data-act="use" data-k="from" value="${sFrom}"></label><label class="f">${t('to')}<input type="date" id="u-to" data-act="use" data-k="to" value="${sTo}"></label>
   <div style="display:grid;gap:4px"><span class="hint" style="font-weight:600;text-transform:uppercase;font-size:12px;letter-spacing:.04em">${t('show')}</span><div class="chips">${CATS.map(c=>`<button class="chip" aria-pressed="${cats[c]}" data-act="cat" data-v="${c}">${t(c)}</button>`).join('')}</div></div></div></section>
  <div class="tiles"><div class="tile"><span>${t('sold')}</span><b>${sold.toLocaleString()}</b></div><div class="tile"><span>${t('useTot')}</span><b>${money(cost)}</b>${noP?`<span class="pill warn" style="margin-top:4px">${noP} ${t('noPrice')}</span>`:''}</div></div><p class="hint">${t('costNote')}</p>`;
- if(!sold)return h+`<section class="card"><p class="muted">${t('noSales')}</p></section>`;
+ if(!sold)return h+`<section class="card"><p class="muted">${t('noSales')}</p></section>`+viewPeriods();
  h+=`<section class="card"><h2>${t('ings')}</h2><p class="hint">${t('tapHint')}</p><div class="scroll"><table><thead><tr><th>${t('ing')}</th><th>${t('used')}</th><th>${t('useCost')}</th></tr></thead><tbody>`;
  let c0='';rows.forEach(r=>{if(r.i.cat!==c0){c0=r.i.cat;h+=`<tr class="grp"><td colspan="3">${t(c0)}</td></tr>`}h+=`<tr class="tap" data-act="xing" data-v="i:${r.id}"><td>${openX['i:'+r.id]?'▾':'▸'} ${esc(r.i.name)}</td><td class="num"><b>${q(r.a,r.i.unit)}</b></td><td>${r.c!=null?money(r.c):'—'}</td></tr>`+drill('i:'+r.id,r.a,r.i.unit,3)});
- h+=`</tbody></table></div></section><section class="card"><h2>${t('usePrep')}</h2><div class="scroll"><table><thead><tr><th>${t('comp')}</th><th>${t('used')}</th><th>${t('batches')}</th></tr></thead><tbody>${pr.map(id=>{const r=S.recs[id],n=X.prod[id].need;return `<tr class="tap" data-act="xing" data-v="r:${id}"><td>${openX['r:'+id]?'▾':'▸'} ${esc(r.name)}</td><td class="num"><b>${q(n,'g')}</b></td><td>${r.yield>0?(n/r.yield).toFixed(2):'—'}</td></tr>`+drill('r:'+id,n,'g',3)}).join('')}</tbody></table></div></section>`;return h}
+ h+=`</tbody></table></div></section><section class="card"><h2>${t('usePrep')}</h2><div class="scroll"><table><thead><tr><th>${t('comp')}</th><th>${t('used')}</th><th>${t('batches')}</th></tr></thead><tbody>${pr.map(id=>{const r=S.recs[id],n=X.prod[id].need;return `<tr class="tap" data-act="xing" data-v="r:${id}"><td>${openX['r:'+id]?'▾':'▸'} ${esc(r.name)}</td><td class="num"><b>${q(n,'g')}</b></td><td>${r.yield>0?(n/r.yield).toFixed(2):'—'}</td></tr>`+drill('r:'+id,n,'g',3)}).join('')}</tbody></table></div></section>`;return h+viewPeriods()}
+function viewPeriods(){const P=S.periods||{},ids=Object.keys(P).sort((a,b)=>P[a].from<P[b].from?-1:1);
+ let h=`<section class="card"><h2>${t('perT')}</h2><p class="hint">${t('perHint')} ${t('perEnd')}</p>`;
+ if(!ids.length)return h+`<p class="muted">${t('perNone')}</p></section>`;
+ const wd=d=>new Date(d+'T12:00').toLocaleDateString(S.lang==='tr'?'tr-TR':'en-CA',{weekday:'short',day:'numeric',month:'short'});
+ h+=`<div class="scroll"><table><thead><tr><th>${t('perPeriod')}</th><th>${t('perDays')}</th><th>${t('perFiles')}</th><th></th></tr></thead><tbody>`+ids.map(id=>{const p=P[id];return `<tr><td>${wd(p.from)} → ${wd(addD(p.to,-1))}</td><td class="num">${perDays(p)}</td><td>${Object.keys(p.files||{}).length}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-act="perUse" data-v="${id}">${t('perShow')}</button><button class="btn sm" data-act="perDel" data-v="${id}">${t('perDel')}</button></div></td></tr>`}).join('')+`</tbody></table></div>`;
+ const opts=`<optgroup label="${t('preps')}">${prepIds().sort((a,b)=>S.recs[a].name.localeCompare(S.recs[b].name)).map(i=>`<option value="r:${i}"${cmpItem==='r:'+i?' selected':''}>${esc(S.recs[i].name)}</option>`).join('')}</optgroup>`+CATS.map(ct=>`<optgroup label="${t(ct)}">${Object.keys(S.ings).filter(i=>S.ings[i].cat===ct).sort((a,b)=>S.ings[a].name.localeCompare(S.ings[b].name)).map(i=>`<option value="i:${i}"${cmpItem==='i:'+i?' selected':''}>${esc(S.ings[i].name)}</option>`).join('')}</optgroup>`).join('');
+ h+=`<h2 style="margin-top:18px">${t('perCmp')}</h2><label class="f">${t('perItem')}<select data-act="cmpItem"><option value="">— ${t('choose')} —</option>${opts}</select></label>`;
+ if(cmpItem){const [k,id]=cmpItem.split(':'),unit=k==='i'?(S.ings[id]||{}).unit||'g':'g';let tot=0,days=0;
+  const G={};const rows=ids.map(pid=>{const p=P[pid],X=explode(perDem(p),false,true),a=k==='i'?(X.ing[id]||0):((X.prod[id]||{}).need||0),n=perDays(p);tot+=a;days+=n;const w=new Date(p.from+'T12:00').getDay();(G[w]=G[w]||{a:0,n:0,c:0,d:p.from});G[w].a+=a;G[w].n+=n;G[w].c++;return `<tr><td>${wd(p.from)} → ${wd(addD(p.to,-1))}</td><td class="num">${n}</td><td class="num"><b>${q(a,unit)}</b></td><td class="num">${q(a/n,unit)}</td></tr>`}).join('');
+  const wn=d=>new Date(d+'T12:00').toLocaleDateString(S.lang==='tr'?'tr-TR':'en-CA',{weekday:'long'});const byWd=Object.keys(G).length>1?Object.values(G).map(g=>`<tr class="grp"><td>${t('perStart')}: ${wn(g.d)} (${g.c})</td><td class="num">${r1(g.n/g.c)}</td><td class="num"><b>${q(g.a/g.c,unit)}</b></td><td class="num">${q(g.a/g.n,unit)}</td></tr>`).join(''):'';
+  h+=`<div class="scroll"><table><thead><tr><th>${t('perPeriod')}</th><th>${t('perDays')}</th><th>${t('perAmt')}</th><th>${t('perDay')}</th></tr></thead><tbody>${rows}${byWd}<tr class="grp"><td>${t('perAvg')}</td><td></td><td class="num"><b>${q(tot/ids.length,unit)}</b></td><td class="num"><b>${q(days?tot/days:0,unit)}</b></td></tr></tbody></table></div>`}
+ return h+`</section>`}
 function viewRecipes(){const r=S.recs[selRec]||S.recs[Object.keys(S.recs)[0]];if(!S.recs[selRec])selRec=Object.keys(S.recs)[0];
  let list=`<div class="list">`,g='';menuIds().forEach(id=>{const x=S.recs[id];if(x.group!==g){g=x.group;list+=`<div class="g">${esc(g)}</div>`}list+=`<button aria-current="${id===selRec}" data-act="sel" data-r="${id}">${esc(x.name)}</button>`});
  list+=`<div class="g">${t('preps')}</div>`;prepIds().sort((a,b)=>S.recs[a].name.localeCompare(S.recs[b].name)).forEach(id=>{list+=`<button aria-current="${id===selRec}" data-act="sel" data-r="${id}">${esc(S.recs[id].name)}</button>`});list+=`</div>`;
@@ -432,8 +454,8 @@ const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
 function setTag(d,patch){const sp=special(d)||{label:'',mode:'exclude',factor:1};S.tags[d]=Object.assign({label:sp.label,mode:sp.mode,factor:sp.factor},patch)}
 
 document.addEventListener('change',e=>{const el=e.target,a=el.dataset.act;if(!a)return;const v=el.value,d=el.dataset;
- if(a==='impFile'){const f=el.files&&el.files[0];if(!f)return;if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){msg=t('pdfWait');imp=null;render(true);f.arrayBuffer().then(b=>readPdf(f.name,b)).then(x=>{imp=x;msg=x?'':t('impErr')}).catch(()=>{imp=null;msg=t('pdfErr')}).then(()=>render(true));return}
-  const fr=new FileReader();fr.onload=()=>{imp=readImport(f.name,String(fr.result));msg=imp?'':t('impErr');render(true)};fr.readAsText(f);return}
+ if(a==='impFile'){const fs=el.files?[...el.files]:[];if(!fs.length)return;impQ=fs.slice(1);loadImp(fs[0]);el.value='';return}
+ if(a==='cmpItem'){cmpItem=el.value;render(true);return}
  if(a==='imap'){const k=norm(imp.rows[d.n].name);if(v==='')delete S.map[k];else S.map[k]=v;save();render(true);return}
  if(a==='ifac'){const k=norm(imp.rows[d.n].name),cur=resolve(imp.rows[d.n]);if(cur)S.map[k]=cur.split('*')[0]+(v==='0.5'?'*0.5':'');save();render(true);return}
  if(a==='impDate'){if(v)imp[d.k]=v;render(true);return}
@@ -460,9 +482,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
  else if(a==='resetOv')S.overrides={};
  else if(a==='sday'){const span=Math.round((parse(sTo)-parse(sFrom))/864e5)+1;sFrom=addD(sFrom,span*d.v);sTo=addD(sTo,span*d.v);picked={}}
  else if(a==='ignoreRest')imp.rows.forEach(r=>{if(resolve(r)===null)S.map[norm(r.name)]='x'});
- else if(a==='impClose')imp=null;else if(a==='useFileX')useFile=null;
+ else if(a==='impClose'){imp=null;nextImp()}else if(a==='useFileX')useFile=null;
  else if(a==='impUse'){useFile={dem:impDem(),file:imp.file};tab='use';window.scrollTo(0,0)}
- else if(a==='impSave'){if(S.sample){S.sales={};S.overrides={};S.sample=false}const by={};imp.rows.forEach(r=>{const dd=imp.hasDates?r.date:imp.from;by[dd]=by[dd]||{};const v=resolve(r);if(!v||v==='x'||v==='auto')return;const q2=v.split('*');by[dd][q2[0]]=(by[dd][q2[0]]||0)+r.qty*(+q2[1]||1)});const ds=Object.keys(by).sort();ds.forEach(dd=>S.sales[dd]=by[dd]);msg=ds.length+' '+t('impSaved');salesDate=ds[ds.length-1];sFrom=ds[0];sTo=ds[ds.length-1];imp=null}
+ else if(a==='impSave'){if(S.sample){S.sales={};S.overrides={};S.sample=false}const by={};imp.rows.forEach(r=>{const dd=imp.hasDates?r.date:imp.from;by[dd]=by[dd]||{};const v=resolve(r);if(!v||v==='x'||v==='auto')return;const q2=v.split('*');by[dd][q2[0]]=(by[dd][q2[0]]||0)+r.qty*(+q2[1]||1)});const ds=Object.keys(by).sort();ds.forEach(dd=>S.sales[dd]=by[dd]);msg=ds.length+' '+t('impSaved');salesDate=ds[ds.length-1];sFrom=ds[0];sTo=ds[ds.length-1];imp=null;nextImp()}
+ else if(a==='impPeriod'){S.periods=S.periods||{};const pid=imp.from+'_'+imp.to;const P=S.periods[pid]=S.periods[pid]||{from:imp.from,to:imp.to,files:{}};P.files[imp.file]={dem:impDem(),at:new Date().toISOString()};msg=t('perSaved')+': '+imp.from+' → '+imp.to;imp=null;nextImp()}
+ else if(a==='perUse'){const P=S.periods[v];if(P){useFile={dem:perDem(P),file:P.from+' → '+P.to+' ('+perDays(P)+' '+t('perDays')+')'};window.scrollTo(0,0)}}
+ else if(a==='perDel'){delete S.periods[v]}
  else if(a==='rangeUse'){useFile=null;sFrom=sFrom;sTo=sTo;tab='use';window.scrollTo(0,0)}
  else if(a==='xing'){if(openX[d.v])delete openX[d.v];else openX[d.v]=1}
  else if(a==='seeUse'){useFile=null;sFrom=sTo=salesDate;tab='use';window.scrollTo(0,0)}
@@ -494,7 +519,7 @@ const can=(area,need)=>RUNGS.indexOf((perms&&perms[area])||'none')>=RUNGS.indexO
 const TAB_AREA={inv:'invoices',sales:'sales',use:'usage',plan:'plan',recipes:'recipes',ings:'ingredients',cal:'calendar',team:'team'};
 const okTab=k=>can(TAB_AREA[k],'view');
 /* what each button or field needs; anything not listed is free (moving around, language, dates to look at) */
-const ACT={sale:['sales','edit'],inc:['sales','edit'],dec:['sales','edit'],import:['sales','edit'],impSave:['sales','edit'],imap:['sales','edit'],ifac:['sales','edit'],ignoreRest:['sales','edit'],
+const ACT={impPeriod:['sales','edit'],perDel:['sales','delete'],sale:['sales','edit'],inc:['sales','edit'],dec:['sales','edit'],import:['sales','edit'],impSave:['sales','edit'],imap:['sales','edit'],ifac:['sales','edit'],ignoreRest:['sales','edit'],
  selDel:['sales','delete'],dayClear:['sales','delete'],allClear:['sales','delete'],clearSample:['sales','delete'],pick:['sales','delete'],pickAll:['sales','delete'],
  ov:['plan','edit'],resetOv:['plan','edit'],ibuf:['plan','edit'],pstock:['recipes','edit'],istock:['ingredients','edit'],
  rec:['recipes','edit'],lref:['recipes','edit'],lqty:['recipes','edit'],lunit:['recipes','edit'],ladd:['recipes','edit'],ldel:['recipes','edit'],rnew:['recipes','edit'],rdel:['recipes','delete'],
@@ -515,8 +540,9 @@ function viewTeam(){return `<section class="card" id="teamRoot"></section>`}
 function toast(m){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,4500)}
 
 /* table rows as plain strings, so two states can be compared */
-const WRITE={ingredients:'ingredients',recipes:'recipes',sales:'sales',name_map:'sales',special_days:'calendar',plan_settings:'plan'};
-function rowsOf(X){const o={ingredients:{},recipes:{},sales:{},name_map:{},special_days:{},plan_settings:{}};
+const WRITE={periods:'sales',ingredients:'ingredients',recipes:'recipes',sales:'sales',name_map:'sales',special_days:'calendar',plan_settings:'plan'};
+function rowsOf(X){const o={periods:{},ingredients:{},recipes:{},sales:{},name_map:{},special_days:{},plan_settings:{}};
+ for(const k in X.periods||{})o.periods[k]=JSON.stringify(X.periods[k]);
  for(const k in X.ings)o.ingredients[k]=JSON.stringify(X.ings[k]);
  for(const k in X.recs)o.recipes[k]=JSON.stringify(X.recs[k]);
  for(const d in X.sales)for(const i in X.sales[d])if(X.sales[d][i]>0)o.sales[d+'|'+i]=String(X.sales[d][i]);
@@ -524,10 +550,10 @@ function rowsOf(X){const o={ingredients:{},recipes:{},sales:{},name_map:{},speci
  for(const d in X.tags)o.special_days[d]=JSON.stringify(X.tags[d]);
  if(X.plan)o.plan_settings.plan=JSON.stringify(X.plan);o.plan_settings.overrides=JSON.stringify(X.overrides||{});o.plan_settings.meta=JSON.stringify({v:X.v||0,sample:!!X.sample});
  return o}
-function rowFor(tb,k,v){if(tb==='ingredients'||tb==='recipes')return {id:k,data:JSON.parse(v)};
+function rowFor(tb,k,v){if(tb==='ingredients'||tb==='recipes'||tb==='periods')return {id:k,data:JSON.parse(v)};
  if(tb==='sales'){const i=k.indexOf('|');return {day:k.slice(0,i),item_id:k.slice(i+1),qty:+v}}
  if(tb==='name_map')return {square_name:k,target:v};if(tb==='special_days')return {day:k,data:JSON.parse(v)};return {key:k,data:JSON.parse(v)}}
-const PK={ingredients:'id',recipes:'id',sales:'day,item_id',name_map:'square_name',special_days:'day',plan_settings:'key'};
+const PK={periods:'id',ingredients:'id',recipes:'id',sales:'day,item_id',name_map:'square_name',special_days:'day',plan_settings:'key'};
 
 async function push(){if(!base)return;const cur=rowsOf(S);
  for(const tb in cur){if(!can(WRITE[tb],'edit'))continue;const a=cur[tb],b=base[tb],up=[],gone=[];
@@ -549,9 +575,9 @@ function save(){try{localStorage.setItem(KEY+'.view',JSON.stringify({from:sFrom,
 function showSync(){const el=document.querySelector('#who .sync');if(el){el.className='sync'+(syncState==='bad'?' bad':'');el.textContent=syncState==='saving'?t('saving'):''}}
 
 async function fetchAll(tb){let out=[];for(let from=0;;from+=1000){const {data,error}=await sb.from(tb).select('*').range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break}return out}
-async function pull(){const [ings,recs,sales,map,days,ps]=await Promise.all(['ingredients','recipes','sales','name_map','special_days','plan_settings'].map(fetchAll));
- const X={lang:S?S.lang:'tr',ings:{},recs:{},sales:{},map:{},tags:{},overrides:{},plan:null,v:0,sample:false};
- ings.forEach(r=>X.ings[r.id]=r.data);recs.forEach(r=>X.recs[r.id]=r.data);
+async function pull(){const [ings,recs,sales,map,days,ps,pers]=await Promise.all(['ingredients','recipes','sales','name_map','special_days','plan_settings','periods'].map(fetchAll));
+ const X={periods:{},lang:S?S.lang:'tr',ings:{},recs:{},sales:{},map:{},tags:{},overrides:{},plan:null,v:0,sample:false};
+ pers.forEach(r=>X.periods[r.id]=r.data);ings.forEach(r=>X.ings[r.id]=r.data);recs.forEach(r=>X.recs[r.id]=r.data);
  sales.forEach(r=>{const q2=+r.qty;if(q2>0)(X.sales[r.day]=X.sales[r.day]||{})[r.item_id]=q2});
  map.forEach(r=>X.map[r.square_name]=r.target);days.forEach(r=>X.tags[r.day]=r.data);
  ps.forEach(r=>{if(r.key==='plan')X.plan=r.data;else if(r.key==='overrides')X.overrides=r.data||{};else if(r.key==='meta'){X.v=(r.data&&r.data.v)||0;X.sample=!!(r.data&&r.data.sample)}});
