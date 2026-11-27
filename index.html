@@ -124,6 +124,7 @@ textarea{width:100%;min-height:90px;font-family:ui-monospace,Menlo,monospace;fon
 </header>
 <div id="auth"></div>
 <nav id="nav" hidden><div id="tabs"></div></nav>
+<div id="note" hidden style="max-width:1100px;margin:10px auto 0;padding:0 16px"></div>
 <main id="app"></main>
 <script>
 "use strict";
@@ -532,6 +533,11 @@ function fixTab(){if(!okTab(tab)){tab=['sales','use','plan','inv','recipes','ing
 function gate(){document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
  const sb2=document.querySelector('nav .setb');if(sb2&&!['recipes','ings','cal','team'].some(okTab))sb2.hidden=true;
  const w=document.getElementById('who');if(w&&me){w.hidden=false;w.innerHTML=`<span class="sync${syncState==='bad'?' bad':''}">${syncState==='saving'?t('saving'):''}</span><span>${esc(me.email)}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`}
+ /* personal reminder: only Atakan sees it, until he marks it done */
+ const nb=document.getElementById('note');if(nb){let done=false;try{done=localStorage.getItem(KEY+'.note1b')==='done'}catch(x){}
+  if(me&&me.email==='atakanercaann@gmail.com'&&!done){nb.hidden=false;nb.innerHTML=S.lang==='tr'?`<div class="banner"><span><b>Hatırlatma (Görev 1b):</b> Şirket e-postanı Supabase'deki "Bready" organizasyonuna Owner olarak davet et ve daveti kabul et. Böylece veritabanı artık kişisel Gmail'ine bağlı kalmaz.</span><button class="btn sm" id="note1bDone">Yaptım</button></div>`:`<div class="banner"><span><b>Reminder (Task 1b):</b> Invite your company email to the Supabase organization "Bready" as Owner and accept the invite, so the database no longer depends on your personal Gmail.</span><button class="btn sm" id="note1bDone">Done</button></div>`;
+   document.getElementById('note1bDone').onclick=()=>{try{localStorage.setItem(KEY+'.note1b','done')}catch(x){}nb.hidden=true;nb.innerHTML=''}}
+  else{nb.hidden=true;nb.innerHTML=''}}
  if(tab==='inv'&&window.InvoiceKit){const root=document.getElementById('invRoot');if(root){const h=RUNGS.indexOf(perms.invoices||'none');InvoiceKit.mountInvoicesPage(root,{store:InvoiceKit.supabaseStore(sb),ai:invoiceAi,config:InvoiceKit.config,can:{edit:h>=2,delete:h>=3,full:h>=4}})}}
  if(tab==='team'&&window.TeamKit){const root=document.getElementById('teamRoot');if(root)TeamKit.mountTeamPage(root,{api:teamApi,config:TeamKit.config})}}
 function viewInv(){return `<section class="card" id="invRoot"></section>`}
@@ -637,7 +643,7 @@ async function start2(){const {data:{session}}=await sb.auth.getSession();if(!se
  ['tr','en'].forEach(l=>document.getElementById('lang-'+l).setAttribute('aria-pressed',S.lang===l));
  sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  sb.auth.onAuthStateChange((ev,session)=>{if(ev==='PASSWORD_RECOVERY')needPw=true;
-  if(ev==='SIGNED_OUT'){me=null;base=null;showLogin()}
+  if(ev==='SIGNED_OUT'){me=null;base=null;const nb=document.getElementById('note');if(nb){nb.hidden=true;nb.innerHTML=''}showLogin()}
   else if(ev==='SIGNED_IN'&&!me)setTimeout(start,0)
   else if(ev==='TOKEN_REFRESHED'&&session&&me){const np=(session.user.app_metadata&&session.user.app_metadata.perms)||{};if(JSON.stringify(np)!==JSON.stringify(perms)){perms=np;render(true)}}});
  start();
