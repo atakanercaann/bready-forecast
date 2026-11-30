@@ -535,10 +535,14 @@ function fixTab(){if(!okTab(tab)){tab=['sales','use','plan','inv','recipes','ing
 function gate(){document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
  const sb2=document.querySelector('nav .setb');if(sb2&&!['recipes','ings','cal','team'].some(okTab))sb2.hidden=true;
  const w=document.getElementById('who');if(w&&me){w.hidden=false;w.innerHTML=`<span class="sync${syncState==='bad'?' bad':''}">${syncState==='saving'?t('saving'):''}</span><span>${esc(me.email)}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`}
- /* personal reminder: only Atakan sees it, until he marks it done */
- const nb=document.getElementById('note');if(nb){let done=false;try{done=localStorage.getItem(KEY+'.note1b')==='done'}catch(x){}
-  if(me&&me.email==='atakanercaann@gmail.com'&&!done){nb.hidden=false;nb.innerHTML=S.lang==='tr'?`<div class="banner"><span><b>Hatırlatma (Görev 1b):</b> Şirket e-postanı Supabase'deki "Bready" organizasyonuna Owner olarak davet et ve daveti kabul et. Böylece veritabanı artık kişisel Gmail'ine bağlı kalmaz.</span><button class="btn sm" id="note1bDone">Yaptım</button></div>`:`<div class="banner"><span><b>Reminder (Task 1b):</b> Invite your company email to the Supabase organization "Bready" as Owner and accept the invite, so the database no longer depends on your personal Gmail.</span><button class="btn sm" id="note1bDone">Done</button></div>`;
-   document.getElementById('note1bDone').onclick=()=>{try{localStorage.setItem(KEY+'.note1b','done')}catch(x){}nb.hidden=true;nb.innerHTML=''}}
+ /* personal reminders: only Atakan sees them, each until he marks it done */
+ const nb=document.getElementById('note');if(nb){const NOTES=[
+   {k:'note1b',tr:`<b>Hatırlatma (Görev 1b):</b> Şirket e-postanı Supabase'deki "Bready" organizasyonuna Owner olarak davet et ve daveti kabul et. Böylece veritabanı artık kişisel Gmail'ine bağlı kalmaz.`,en:`<b>Reminder (Task 1b):</b> Invite your company email to the Supabase organization "Bready" as Owner and accept the invite, so the database no longer depends on your personal Gmail.`},
+   {k:'noteSpCube',tr:`<b>Hatırlatma:</b> Küp doğranmış <b>Roasted Sweet Potato</b> tarifini tart (pişmeden önce çiğ patates, pişince kalan gram). Uygulama şu an 1 kg → 1125 g varsayıyor.`,en:`<b>Reminder:</b> Weigh the cubed <b>Roasted Sweet Potato</b> recipe (raw sweet potato before, grams left after roasting). The app now assumes 1 kg → 1125 g.`}];
+  const isDone=k=>{try{return localStorage.getItem(KEY+'.'+k)==='done'}catch(x){return false}};
+  const list=me&&me.email==='atakanercaann@gmail.com'?NOTES.filter(n=>!isDone(n.k)):[];
+  if(list.length){nb.hidden=false;nb.innerHTML=list.map(n=>`<div class="banner" style="margin-bottom:8px"><span>${S.lang==='tr'?n.tr:n.en}</span><button class="btn sm" data-note="${n.k}">${S.lang==='tr'?'Yaptım':'Done'}</button></div>`).join('');
+   nb.querySelectorAll('button[data-note]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(KEY+'.'+b.dataset.note,'done')}catch(x){}b.closest('.banner').remove();if(!nb.children.length)nb.hidden=true})}
   else{nb.hidden=true;nb.innerHTML=''}}
  if(tab==='inv'&&window.InvoiceKit){const root=document.getElementById('invRoot');if(root){const h=RUNGS.indexOf(perms.invoices||'none');InvoiceKit.mountInvoicesPage(root,{store:InvoiceKit.supabaseStore(sb),ai:invoiceAi,config:InvoiceKit.config,can:{edit:h>=2,delete:h>=3,full:h>=4}})}}
  if(tab==='team'&&window.TeamKit){const root=document.getElementById('teamRoot');if(root)TeamKit.mountTeamPage(root,{api:teamApi,config:TeamKit.config})}}
