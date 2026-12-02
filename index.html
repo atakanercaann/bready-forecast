@@ -196,7 +196,7 @@ inv:['Invoices','Faturalar'],noPerm:['You do not have permission for this.','Bun
  rangeEdit:['To enter or change numbers, pick the same day for From and To.','Rakam girmek ya da değiştirmek için Başlangıç ve Bitiş\'e aynı günü seç.'],
  impModHint:['Modifier report','Modifier raporu'],
  chkOk:['Every category total in the file matches the rows read','Dosyadaki tüm kategori toplamları okunan satırlarla tutuyor'],chkBad:['Totals do not match, do not save until checked:','Toplamlar tutmuyor, kontrol etmeden kaydetme:'],pdfWait:['Reading the PDF…','PDF okunuyor…'],pdfErr:['The PDF could not be read. Check your internet connection and try again.','PDF okunamadı. İnternet bağlantını kontrol edip tekrar dene.'],
- selDel:['Clear selected','Seçilenleri sil'],dayClear:['Clear this day','Bu günü temizle'],allClear:['Clear all sales','Tüm satışları sil'],pick:['Select','Seç'],
+ selDel:['Clear selected','Seçilenleri sil'],dayClear:['Clear this day','Bu günü temizle'],allClear:['Clear all sales','Tüm satışları sil'],salesReset:['Reset all sales data','Tüm satış verisini sıfırla'],salesResetOk:['All daily sales and saved periods were deleted.','Tüm günlük satışlar ve kayıtlı dönemler silindi.'],pick:['Select','Seç'],
  resetAll:['Reset everything to starting data','Her şeyi başlangıç verisine döndür'],check:['check portion','porsiyonu kontrol et']
 };
 const DAYS={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],tr:['Paz','Pzt','Sal','Çar','Per','Cum','Cmt']};
@@ -334,7 +334,7 @@ function modeSel(d,sp){return `<select aria-label="${t('mode')}" data-act="tagMo
 
 function viewSales(){if(sTo<sFrom)sTo=sFrom;if(sFrom===sTo)salesDate=sFrom;const d=salesDate,ids=menuIds(),day=S.sales[d]||{},tot=ids.reduce((a,id)=>a+(day[id]||0),0),sp=special(d),today=fmt(new Date());
  let h=S.sample?`<div class="banner"><span>${t('sample')}</span><button class="btn sm" data-act="clearSample">${t('clearSample')}</button></div>`:'';
- h+=`<section class="card"><h2>${t('impT')}</h2><p class="hint">${t('impHint')}</p><input type="file" id="imp-file" multiple accept=".csv,text/csv,.pdf,application/pdf" data-act="impFile" aria-label="${t('impT')}">${msg&&!imp?`<p class="muted">${esc(msg)}</p>`:''}${imp?impView():''}</section>`;
+ h+=`<section class="card"><div class="head"><h2>${t('impT')}</h2><button class="btn danger" data-act="salesReset">${delArm==='reset'?t('delSure'):t('salesReset')}</button></div><p class="hint">${t('impHint')}</p><input type="file" id="imp-file" multiple accept=".csv,text/csv,.pdf,application/pdf" data-act="impFile" aria-label="${t('impT')}">${msg&&!imp?`<p class="muted">${esc(msg)}</p>`:''}${imp?impView():''}</section>`;
  const multi=sFrom!==sTo,dates=[];{let x=sFrom;for(let i=0;i<370&&x<=sTo;i++){dates.push(x);x=addD(x,1)}}
  const tt={};let days=0;dates.forEach(x=>{const dy=S.sales[x];if(dy&&Object.keys(dy).length){days++;for(const k in dy)tt[k]=(tt[k]||0)+dy[k]}});const tot2=r1(Object.values(tt).reduce((a,b)=>a+b,0));
  h+=`<section class="card"><div class="head"><h2>${multi?t('rangeT'):t('daySales')}</h2><span class="pill">${(multi?tot2:tot).toLocaleString()} ${t('dayTotal')}${multi?' · '+days+' '+t('rangeDays'):''}</span></div><div class="row">
@@ -503,7 +503,7 @@ document.addEventListener('change',e=>{const el=e.target,a=el.dataset.act;if(!a)
  else if(a==='ing'){const i=S.ings[d.i];i[d.k]=['packSize','packPrice','stock'].includes(d.k)?num(v):v}
  else return;save();render(true)});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.tagName==='INPUT'||el.tagName==='SELECT')return;const a=el.dataset.act,d=el.dataset;
- if(a!=='rdel'&&a!=='resetAll'&&a!=='allClear')delArm='';
+ if(a!=='rdel'&&a!=='resetAll'&&a!=='allClear'&&a!=='salesReset')delArm='';
  if(a==='lang')S.lang=d.v;else if(a==='tab'){tab=d.v;msg=''}else if(a==='cat')cats[d.v]=!cats[d.v];
  else if(a==='clearSample'){S.sales={};S.overrides={};S.sample=false}
  else if(a==='resetOv')S.overrides={};
@@ -524,6 +524,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
  else if(a==='grpAll'){const all=GROUPS.every(g=>openG[g]);GROUPS.forEach(g=>openG[g]=!all)}
  else if(a==='inc'||a==='dec'){const dy=S.sales[salesDate]=S.sales[salesDate]||{};dy[d.r]=Math.max(0,(dy[d.r]||0)+(a==='inc'?1:-1))}
  else if(a==='selDel'){const dy=S.sales[salesDate];if(dy){Object.keys(picked).forEach(i=>delete dy[i]);if(!Object.keys(dy).length)delete S.sales[salesDate]}picked={}}
+ else if(a==='salesReset'){if(delArm!=='reset')delArm='reset';else{delArm='';S.sales={};S.overrides={};S.periods={};S.sample=false;picked={};useFile=null;msg=t('salesResetOk')}}
  else if(a==='dayClear'){delete S.sales[salesDate];picked={}}
  else if(a==='allClear'){if(delArm!=='sales')delArm='sales';else{delArm='';S.sales={};S.overrides={};S.sample=false;picked={}}}
  else if(a==='import'){let ok=0,bad=0;const names={};menuIds().forEach(id=>names[S.recs[id].name.toLowerCase()]=id);
@@ -549,7 +550,7 @@ const TAB_AREA={inv:'invoices',sales:'sales',use:'usage',plan:'plan',recipes:'re
 const okTab=k=>can(TAB_AREA[k],'view');
 /* what each button or field needs; anything not listed is free (moving around, language, dates to look at) */
 const ACT={impPeriod:['sales','edit'],perDel:['sales','delete'],sale:['sales','edit'],inc:['sales','edit'],dec:['sales','edit'],import:['sales','edit'],impSave:['sales','edit'],imap:['sales','edit'],ifac:['sales','edit'],ignoreRest:['sales','edit'],
- selDel:['sales','delete'],dayClear:['sales','delete'],allClear:['sales','delete'],clearSample:['sales','delete'],pick:['sales','delete'],pickAll:['sales','delete'],
+ selDel:['sales','delete'],dayClear:['sales','delete'],allClear:['sales','delete'],salesReset:['sales','delete'],clearSample:['sales','delete'],pick:['sales','delete'],pickAll:['sales','delete'],
  ov:['plan','edit'],resetOv:['plan','edit'],ibuf:['plan','edit'],pstock:['recipes','edit'],istock:['ingredients','edit'],
  rec:['recipes','edit'],lref:['recipes','edit'],lqty:['recipes','edit'],lunit:['recipes','edit'],ladd:['recipes','edit'],ldel:['recipes','edit'],rnew:['recipes','edit'],rdel:['recipes','delete'],
  ing:['ingredients','edit'],iadd:['ingredients','edit'],
