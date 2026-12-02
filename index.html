@@ -515,8 +515,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   /* an item report and a modifier report of the same day add up: each file replaces only its own kind, so uploading the same file again does not double count */
   ds.forEach(dd=>{const keep={},old=S.sales[dd]||{};for(const id in old)if(isModId(id)!==fMod)keep[id]=old[id];S.sales[dd]=Object.assign(keep,by[dd])});msg=ds.length+' '+t('impSaved');salesDate=ds[ds.length-1];sFrom=ds[0];sTo=ds[ds.length-1];imp=null;nextImp()}
  else if(a==='impPeriod'){S.periods=S.periods||{};const pid=imp.from+'_'+imp.to;const P=S.periods[pid]=S.periods[pid]||{from:imp.from,to:imp.to,files:{}};P.files[imp.file]={dem:impDem(),at:new Date().toISOString()};msg=t('perSaved')+': '+imp.from+' → '+imp.to;imp=null;nextImp()}
- else if(a==='perUse'){const P=S.periods[v];if(P){useFile={dem:perDem(P),file:P.from+' → '+P.to+' ('+perDays(P)+' '+t('perDays')+')'};window.scrollTo(0,0)}}
- else if(a==='perDel'){delete S.periods[v]}
+ else if(a==='perUse'){const P=S.periods[d.v];if(P){useFile={dem:perDem(P),file:P.from+' → '+P.to+' ('+perDays(P)+' '+t('perDays')+')'};window.scrollTo(0,0)}}
+ else if(a==='perDel'){delete S.periods[d.v]}
  else if(a==='rangeUse'){useFile=null;sFrom=sFrom;sTo=sTo;tab='use';window.scrollTo(0,0)}
  else if(a==='xing'){if(openX[d.v])delete openX[d.v];else openX[d.v]=1}
  else if(a==='seeUse'){useFile=null;sFrom=sTo=salesDate;tab='use';window.scrollTo(0,0)}
@@ -564,7 +564,8 @@ function gate(){document.querySelectorAll('#app [data-act]').forEach(el=>{if(all
  /* personal reminders: only Atakan sees them, each until he marks it done */
  const nb=document.getElementById('note');if(nb){const NOTES=[
    {k:'note1b',tr:`<b>Hatırlatma (Görev 1b):</b> Şirket e-postanı Supabase'deki "Bready" organizasyonuna Owner olarak davet et ve daveti kabul et. Böylece veritabanı artık kişisel Gmail'ine bağlı kalmaz.`,en:`<b>Reminder (Task 1b):</b> Invite your company email to the Supabase organization "Bready" as Owner and accept the invite, so the database no longer depends on your personal Gmail.`},
-   {k:'noteSpCube',tr:`<b>Hatırlatma:</b> Küp doğranmış <b>Roasted Sweet Potato</b> tarifini tart (pişmeden önce çiğ patates, pişince kalan gram). Uygulama şu an 1 kg → 1125 g varsayıyor.`,en:`<b>Reminder:</b> Weigh the cubed <b>Roasted Sweet Potato</b> recipe (raw sweet potato before, grams left after roasting). The app now assumes 1 kg → 1125 g.`}];
+   {k:'noteSpCube',tr:`<b>Hatırlatma:</b> Küp doğranmış <b>Roasted Sweet Potato</b> tarifini tart (pişmeden önce çiğ patates, pişince kalan gram). Uygulama şu an 1 kg → 1125 g varsayıyor.`,en:`<b>Reminder:</b> Weigh the cubed <b>Roasted Sweet Potato</b> recipe (raw sweet potato before, grams left after roasting). The app now assumes 1 kg → 1125 g.`},
+   {k:'notePar',tr:`<b>Hatırlatma:</b> Plan → 2. adımdaki "Hazırlık günleri" tablosunun ekran görüntüsünü Claude'a gönder; Closer + Saucier listesindeki par seviyeleriyle karşılaştıracak.`,en:`<b>Reminder:</b> Send Claude a screenshot of the "Prep days" table (Plan → step 2) so it can be compared with the par levels on the Closer + Saucier sheet.`}];
   const isDone=k=>{try{return localStorage.getItem(KEY+'.'+k)==='done'}catch(x){return false}};
   const list=me&&me.email==='atakanercaann@gmail.com'?NOTES.filter(n=>!isDone(n.k)):[];
   if(list.length){nb.hidden=false;nb.innerHTML=list.map(n=>`<div class="banner" style="margin-bottom:8px"><span>${S.lang==='tr'?n.tr:n.en}</span><button class="btn sm" data-note="${n.k}">${S.lang==='tr'?'Yaptım':'Done'}</button></div>`).join('');
