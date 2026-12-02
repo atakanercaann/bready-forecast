@@ -211,7 +211,7 @@ function q(n,unit){if(unit==='pc')return r1(n).toLocaleString()+' pc';if(Math.ab
 const money=n=>'$'+n.toFixed(2);
 
 /* ---------- starting data ---------- */
-function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},sample:false,v:23}}
+function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},sample:false,v:24}}
 /* Recipes, ingredients and prices live in the database only (Supabase), never in this public file.
    Data changes from version 23 on go here as addV23(X){if(X.v>=23)return X; ...; X.v=23; return X} and into migrate(). */
 function addBread(X){return X}
@@ -237,6 +237,13 @@ function addV21(X){return X}
 function addV22(X){return X}
 /* v23: sweet potato wedges weighed on 30 Nov 2026: 3000 g raw, marinated and roasted, gives 1300 g (1 kg batch = 433 g) */
 function addV23(X){if(X.v>=23)return X;const r=X.recs&&X.recs.p_roasted_sweet_potato_wedges;if(r){r.yield=433;r.note='Weighed 30 Nov 2026: 3000 g raw sweet potato, marinated and roasted, gave 1300 g.'}X.v=23;return X}
+/* v24: raw bell pepper roasted in house: 4500 g raw gives 2200 g ready to marinate (2 Dec 2026); Bell Pepper Balsamic Roasted now uses it */
+function addV24(X){if(X.v>=24)return X;X.ings=X.ings||{};X.recs=X.recs||{};
+ if(!X.ings.bellpepper)X.ings.bellpepper={name:'Bell pepper, raw',cat:'other',unit:'g',supplier:'',packSize:null,packPrice:null,stock:0};
+ const bp=X.recs.p_bell_pepper_balsamic_roasted;
+ if(!X.recs.p_roasted_bell_peppers){X.recs.p_roasted_bell_peppers={name:'Roasted Bell Peppers',type:'prep',yield:2200,stock:0,lines:[{ref:'i:bellpepper',qty:4500,unit:'g'}],note:'Weighed 2 Dec 2026: 4500 g raw bell pepper, roasted, gives 2200 g ready to marinate.'};if(bp&&bp.group)X.recs.p_roasted_bell_peppers.group=bp.group}
+ if(bp)bp.lines.forEach(l=>{if(l.ref==='i:b_roasted_peppers_strained_washed')l.ref='r:p_roasted_bell_peppers'});
+ X.v=24;return X}
 
 /* ---------- special days ---------- */
 const hcache={};
@@ -530,7 +537,7 @@ const ACT={impPeriod:['sales','edit'],perDel:['sales','delete'],sale:['sales','e
  tagMode:['calendar','edit'],tagFactor:['calendar','edit'],tagAdd:['calendar','edit'],tagDel:['calendar','delete'],
  resetAll:['nobody','full']};
 const allowed=a=>{const p=ACT[a];return !p||can(p[0],p[1])};
-function migrate(X){return addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X))))))))))))))))))))))}
+function migrate(X){return addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X)))))))))))))))))))))))}
 function fixTab(){if(!okTab(tab)){tab=['sales','use','plan','inv','recipes','ings','cal','team'].find(okTab)||'sales'}if(!okTab(setTab))setTab=['recipes','ings','cal','team'].find(okTab)||setTab}
 function gate(){document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
  const sb2=document.querySelector('nav .setb');if(sb2&&!['recipes','ings','cal','team'].some(okTab))sb2.hidden=true;
