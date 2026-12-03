@@ -221,7 +221,7 @@ function q(n,unit){if(unit==='pc')return r1(n).toLocaleString()+' pc';if(Math.ab
 const money=n=>'$'+n.toFixed(2);
 
 /* ---------- starting data ---------- */
-function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},waste:{},sample:false,v:30}}
+function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},waste:{},sample:false,v:31}}
 /* Recipes, ingredients and prices live in the database only (Supabase), never in this public file.
    Data changes from version 23 on go here as addV23(X){if(X.v>=23)return X; ...; X.v=23; return X} and into migrate(). */
 function addBread(X){return X}
@@ -275,6 +275,8 @@ function addV28(X){if(X.v>=28)return X;const R=X.recs||{};for(const id in R){con
 function addV29(X){if(X.v>=29)return X;const R=X.recs||{};if(R.p_champagne_vinaigrette)['wcap','wchx','wcorn','gom','bom','croben','salben'].forEach(id=>{const r=R[id];if(r&&r.lines&&!r.lines.some(l=>l.ref==='r:p_champagne_vinaigrette'))r.lines.push({ref:'r:p_champagne_vinaigrette',qty:1.5,unit:'oz'})});X.v=29;return X}
 /* v30: champagne vinaigrette on the Mortadella and Turkey semolina focaccias: 2 sprays per half loaf (3 portions), 1 spray = 28 g, so 18.7 g a portion */
 function addV30(X){if(X.v>=30)return X;const R=X.recs||{};if(R.p_champagne_vinaigrette)['wmort','wturk'].forEach(id=>{const r=R[id];if(r&&r.lines&&!r.lines.some(l=>l.ref==='r:p_champagne_vinaigrette'))r.lines.push({ref:'r:p_champagne_vinaigrette',qty:18.7,unit:'g'})});X.v=30;return X}
+/* v31: side salad dressing corrected by the chef from 1.5 oz to 1 oz champagne vinaigrette (3 Dec 2026) */
+function addV31(X){if(X.v>=31)return X;const R=X.recs||{};['wcap','wchx','wcorn','gom','bom','croben','salben'].forEach(id=>{const r=R[id];if(r&&r.lines)r.lines.forEach(l=>{if(l.ref==='r:p_champagne_vinaigrette'&&l.unit==='oz'&&l.qty===1.5)l.qty=1})});X.v=31;return X}
 
 /* ---------- special days ---------- */
 const hcache={};
@@ -710,7 +712,7 @@ const ACT={impPeriod:['sales','edit'],perDel:['sales','delete'],sale:['sales','e
  tagMode:['calendar','edit'],tagFactor:['calendar','edit'],tagAdd:['calendar','edit'],tagDel:['calendar','delete'],
  resetAll:['nobody','full']};
 const allowed=a=>{const p=ACT[a];return !p||can(p[0],p[1])};
-function migrate(X){return addV30(addV29(addV28(addV27(addV26(addV25(addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X)))))))))))))))))))))))))))))}
+function migrate(X){return addV31(addV30(addV29(addV28(addV27(addV26(addV25(addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X))))))))))))))))))))))))))))))}
 function fixTab(){if(!okTab(tab)){tab=['sales','use','plan','waste','inv','recipes','ings','cal','team'].find(okTab)||'sales'}if(!okTab(setTab))setTab=['recipes','ings','cal','team'].find(okTab)||setTab}
 function gate(){applyQ();document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
  const sb2=document.querySelector('nav .setb');if(sb2&&!['recipes','ings','cal','team'].some(okTab))sb2.hidden=true;
