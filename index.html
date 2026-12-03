@@ -218,7 +218,7 @@ function q(n,unit){if(unit==='pc')return r1(n).toLocaleString()+' pc';if(Math.ab
 const money=n=>'$'+n.toFixed(2);
 
 /* ---------- starting data ---------- */
-function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},sample:false,v:25}}
+function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},sample:false,v:26}}
 /* Recipes, ingredients and prices live in the database only (Supabase), never in this public file.
    Data changes from version 23 on go here as addV23(X){if(X.v>=23)return X; ...; X.v=23; return X} and into migrate(). */
 function addBread(X){return X}
@@ -256,6 +256,13 @@ function addV24(X){if(X.v>=24)return X;X.ings=X.ings||{};X.recs=X.recs||{};
 function addV25(X){if(X.v>=25)return X;const R=X.recs||{},add={wpros:28,wmort:28,wturk:56,wcorn:32.7,gtuna:56,gcorn:56};
  if(R.p_mustard_aioli)for(const id in add){const r=R[id];if(r&&r.lines&&!r.lines.some(l=>l.ref==='r:p_mustard_aioli'))r.lines.push({ref:'r:p_mustard_aioli',qty:add[id],unit:'g'})}
  X.v=25;return X}
+/* v26: the two plates get their sauces and house-made sides from the November 2026 menu update and pickup sheet.
+   Schnitzel Plate: spicy ketchup 2 oz, rice 200 g, sweet potato wedges 100 g, coleslaw 50 g, pickled cucumber 50 g.
+   Chicken Plate: harissa aioli 10 g, rice 150 g, sweet potato wedges 100 g, sumac onion 40 g, ranch 2 oz. */
+function addV26(X){if(X.v>=26)return X;const R=X.recs||{},put=(id,ref,qty,unit)=>{const r=R[id];if(r&&r.lines&&R[ref]&&!r.lines.some(l=>l.ref==='r:'+ref))r.lines.push({ref:'r:'+ref,qty,unit})};
+ put('plsch','p_spicy_ketchup',2,'oz');put('plsch','p_lime_cilantro_rice',200,'g');put('plsch','p_roasted_sweet_potato_wedges',100,'g');put('plsch','p_kohlrabi_coleslaw',50,'g');put('plsch','p_pickled_cucumber',50,'g');
+ put('plchx','p_harissa_aioli',10,'g');put('plchx','p_lime_cilantro_rice',150,'g');put('plchx','p_roasted_sweet_potato_wedges',100,'g');put('plchx','p_sumac_onion',40,'g');put('plchx','p_ranch_dressing',2,'oz');
+ X.v=26;return X}
 
 /* ---------- special days ---------- */
 const hcache={};
@@ -634,7 +641,7 @@ const ACT={impPeriod:['sales','edit'],perDel:['sales','delete'],sale:['sales','e
  tagMode:['calendar','edit'],tagFactor:['calendar','edit'],tagAdd:['calendar','edit'],tagDel:['calendar','delete'],
  resetAll:['nobody','full']};
 const allowed=a=>{const p=ACT[a];return !p||can(p[0],p[1])};
-function migrate(X){return addV25(addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X))))))))))))))))))))))))}
+function migrate(X){return addV26(addV25(addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X)))))))))))))))))))))))))}
 function fixTab(){if(!okTab(tab)){tab=['sales','use','plan','inv','recipes','ings','cal','team'].find(okTab)||'sales'}if(!okTab(setTab))setTab=['recipes','ings','cal','team'].find(okTab)||setTab}
 function gate(){applyQ();document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
  const sb2=document.querySelector('nav .setb');if(sb2&&!['recipes','ings','cal','team'].some(okTab))sb2.hidden=true;
