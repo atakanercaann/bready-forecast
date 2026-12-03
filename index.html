@@ -779,7 +779,7 @@ function toast(m){let el=document.getElementById('toast');if(!el){el=document.cr
 /* table rows as plain strings, so two states can be compared */
 const WRITE={waste:'sales',periods:'sales',ingredients:'ingredients',recipes:'recipes',sales:'sales',name_map:'sales',special_days:'calendar',plan_settings:'plan'};
 let wasteTable=false;
-function rowsOf(X){const o={periods:{},ingredients:{},recipes:{},sales:{},name_map:{},special_days:{},plan_settings:{},waste:{}};
+function rowsOf(X){const o={periods:{},ingredients:{},recipes:{},sales:{},name_map:{},special_days:{},waste:{},plan_settings:{}};
  if(wasteTable)for(const k in X.waste||{})o.waste[k]=JSON.stringify(X.waste[k]);
  for(const k in X.periods||{})o.periods[k]=JSON.stringify(X.periods[k]);
  for(const k in X.ings)o.ingredients[k]=JSON.stringify(X.ings[k]);
