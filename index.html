@@ -86,6 +86,8 @@ td.num b{font-weight:600}
 .list .g{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 10px 2px}
 textarea{width:100%;min-height:90px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
 .muted{color:var(--muted)}
+.qhide{display:none!important}
+.qin{width:100%;max-width:420px;margin:0 0 10px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:500 15px var(--body);background:var(--surface);color:var(--ink)}
 .ibtn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font:italic 700 14px Georgia,serif;margin-left:8px;padding:0;cursor:pointer;vertical-align:middle;text-transform:none;letter-spacing:0}
 .ibtn[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
 .ibox{flex-basis:100%;width:100%;background:var(--warn-bg);color:var(--ink);border-radius:10px;padding:12px 14px;margin:8px 0;font:400 15px/1.55 var(--body);max-width:80ch}
@@ -263,7 +265,7 @@ const holiday=d=>holidays(+d.slice(0,4))[d]||null;
 function special(d){const tg=S.tags[d],h=holiday(d);if(!tg&&!h)return null;return {label:(tg&&tg.label)||h,mode:tg?tg.mode:'exclude',factor:tg&&tg.factor?tg.factor:1,auto:!!h,own:!!tg}}
 
 /* ---------- forecast and requirements ---------- */
-const menuIds=()=>Object.keys(S.recs).filter(k=>S.recs[k].type==='menu').sort((a,b)=>GROUPS.indexOf(S.recs[a].group)-GROUPS.indexOf(S.recs[b].group));
+const menuIds=()=>Object.keys(S.recs).filter(k=>S.recs[k].type==='menu').sort((a,b)=>GROUPS.indexOf(S.recs[a].group)-GROUPS.indexOf(S.recs[b].group)||S.recs[a].name.localeCompare(S.recs[b].name));
 const prepIds=()=>Object.keys(S.recs).filter(k=>S.recs[k].type==='prep');
 function fcExplain(d){const L=srcDates(d).map(x=>x.lbl),f=dlabel(d);return S.lang==='tr'?`Her gün, önceki 4 haftanın aynı gününün ortalamasıdır. Örneğin ${f} için ${L[0]}, ${L[1]}, ${L[2]} ve ${L[3]} günlerinin satışları kullanılır. Satış girilmemiş günler ve ortalamaya katılmayan özel günler hesaba girmez, ortalama kalan günlerden alınır. Günlük satışı olmayan gün için o günü kapsayan kayıtlı dönem kullanılır (dönem toplamı gün sayısına bölünür). İstediğin rakamın üzerine yazıp değiştirebilirsin, değiştirilen hücreler renkli görünür.`:`Each day is the average of the same weekday in the 4 weeks before it. For example ${f} uses the sales of ${L[0]}, ${L[1]}, ${L[2]} and ${L[3]}. Days with no sales entered and special days left out are skipped, and the average is taken from the rest. A day with no daily sales uses the saved period that covers it (the period total divided by its days). Type over any number to adjust it; adjusted cells are highlighted.`}
 function srcDates(d){const o=[];for(let k=1;k<=4;k++){const h=addD(d,-7*k),sp=special(h),day=S.sales[h]||perDay(h),dd=parse(h);let ok=true,why='';if(!day){ok=false;why=t('noData')}else if(sp&&(sp.mode==='exclude'||sp.mode==='closed')){ok=false;why=sp.label}o.push({lbl:dd.getDate()+'/'+(dd.getMonth()+1),ok,why:why||h})}return o}
@@ -339,6 +341,13 @@ const ibox=k=>INFO[k]&&openInfo[k]?`<div class="ibox">${INFO[k][S.lang==='tr'?1:
 const hd=(k,ik,attr)=>`<h2${attr||''}>${t(k)}${ib(ik||k)}</h2>${ibox(ik||k)}`;
 const pinfo=k=>`<p class="hint" style="margin-bottom:8px">${S.lang==='tr'?'Bu sayfa ne işe yarar?':'What is this page for?'}${ib(k)}</p>${ibox(k)}`;
 
+/* ---------- search boxes: filter a list as you type, without redrawing the page ---------- */
+let Q={};
+const qbox=k=>`<input type="search" class="qin" data-q="${k}" value="${esc(Q[k]||'')}" placeholder="${S.lang==='tr'?'Ara…':'Search…'}" aria-label="${S.lang==='tr'?'Ara':'Search'}">`;
+function applyQ(){document.querySelectorAll('input[data-q]').forEach(inp=>{const k=inp.dataset.q,q=(Q[k]||'').trim().toLowerCase(),root=document.querySelector('[data-qroot="'+k+'"]');if(!root)return;
+ let head=null,any=false;const close=()=>{if(head)head.classList.toggle('qhide',!!q&&!any)};
+ root.querySelectorAll('[data-qg],[data-qi]').forEach(el=>{if(el.hasAttribute('data-qg')){close();head=el;any=false;return}const ok=!q||el.dataset.qi.toLowerCase().includes(q);el.classList.toggle('qhide',!ok);if(ok)any=true});close()})}
+document.addEventListener('input',e=>{const el=e.target;if(el&&el.dataset&&el.dataset.q!=null){Q[el.dataset.q]=el.value;applyQ()}});
 /* ---------- views ---------- */
 function viewPlan(){const days=range(),ids=menuIds(),dem={};let portions=0;
  ids.forEach(id=>{dem[id]=days.reduce((a,d)=>a+fc(d,id),0);portions+=dem[id]});
@@ -507,8 +516,8 @@ function viewPeriods(){const P=S.periods||{},ids=Object.keys(P).sort((a,b)=>P[a]
   h+=`<div class="scroll"><table><thead><tr><th>${t('perPeriod')}</th><th>${t('perDays')}</th><th>${t('perAmt')}</th><th>${t('perDay')}</th></tr></thead><tbody>${rows}${byWd}<tr class="grp"><td>${t('perAvg')}</td><td></td><td class="num"><b>${q(tot/ids.length,unit)}</b></td><td class="num"><b>${q(days?tot/days:0,unit)}</b></td></tr></tbody></table></div>`}
  return h+`</section>`}
 function viewRecipes(){const r=S.recs[selRec]||S.recs[Object.keys(S.recs)[0]];if(!S.recs[selRec])selRec=Object.keys(S.recs)[0];
- let list=`<div class="list">`,g='';menuIds().forEach(id=>{const x=S.recs[id];if(x.group!==g){g=x.group;list+=`<div class="g">${esc(g)}</div>`}list+=`<button aria-current="${id===selRec}" data-act="sel" data-r="${id}">${esc(x.name)}</button>`});
- list+=`<div class="g">${t('preps')}</div>`;prepIds().sort((a,b)=>S.recs[a].name.localeCompare(S.recs[b].name)).forEach(id=>{list+=`<button aria-current="${id===selRec}" data-act="sel" data-r="${id}">${esc(S.recs[id].name)}</button>`});list+=`</div>`;
+ let list=qbox('rec')+`<div class="list" data-qroot="rec">`,g='';menuIds().forEach(id=>{const x=S.recs[id];if(x.group!==g){g=x.group;list+=`<div class="g" data-qg>${esc(g)}</div>`}list+=`<button aria-current="${id===selRec}" data-act="sel" data-r="${id}" data-qi="${esc(x.name)}">${esc(x.name)}</button>`});
+ list+=`<div class="g" data-qg>${t('preps')}</div>`;prepIds().sort((a,b)=>S.recs[a].name.localeCompare(S.recs[b].name)).forEach(id=>{list+=`<button aria-current="${id===selRec}" data-act="sel" data-r="${id}" data-qi="${esc(S.recs[id].name)}">${esc(S.recs[id].name)}</button>`});list+=`</div>`;
  const c=recCost(selRec),isM=r.type==='menu',opts=sel=>`<optgroup label="${t('preps')}">${prepIds().filter(i=>i!==selRec).map(i=>`<option value="r:${i}"${sel==='r:'+i?' selected':''}>${esc(S.recs[i].name)}</option>`).join('')}</optgroup>`+CATS.map(ct=>`<optgroup label="${t(ct)}">${Object.keys(S.ings).filter(i=>S.ings[i].cat===ct).sort((a,b)=>S.ings[a].name.localeCompare(S.ings[b].name)).map(i=>`<option value="i:${i}"${sel==='i:'+i?' selected':''}>${esc(S.ings[i].name)}</option>`).join('')}</optgroup>`).join('');
  let ed=`<div class="row"><label class="f" style="flex:1;min-width:200px">${t('name')}<input type="text" id="r-name" data-act="rec" data-k="name" value="${esc(r.name)}"></label>`;
  ed+=isM?`<label class="f">${t('group')}<select id="r-group" data-act="rec" data-k="group">${GROUPS.map(x=>`<option${x===r.group?' selected':''}>${x}</option>`).join('')}</select></label><label class="f">${t('price')}<input type="number" id="r-price" min="0" step="0.05" data-act="rec" data-k="price" value="${r.price!=null?r.price:''}"></label>`
@@ -520,9 +529,9 @@ function viewRecipes(){const r=S.recs[selRec]||S.recs[Object.keys(S.recs)[0]];if
  <div class="tiles"><div class="tile"><span>${isM?t('costServ'):t('costBatch')}</span><b>${money(c.c)}</b>${c.miss?`<span class="pill warn" style="margin-top:4px">${t('partial')}</span>`:''}</div></div><p class="hint">${t('costNote')}</p>`;
  return `<div class="two"><section class="card">${pinfo('recipes')}${list}<div class="row"><button class="btn sm" data-act="rnew" data-v="menu">${t('newMenu')}</button><button class="btn sm" data-act="rnew" data-v="prep">${t('newPrep')}</button></div></section><section class="card"><h2>${esc(r.name)}</h2>${ed}</section></div>`}
 
-function viewIngs(){let h=`<section class="card"><div class="head">${hd('ings','ingsSet')}<button class="btn pri" data-act="iadd">${t('addIng')}</button></div><p class="hint">${t('ingHint')}</p><div class="scroll"><table><thead><tr><th>${t('name')}</th><th>${t('cat')}</th><th>${t('unit')}</th><th>${t('supplier')}</th><th>${t('packSize')}</th><th>${t('packPrice')}</th><th>${t('unitCost')}</th><th>${t('stock')}</th></tr></thead><tbody>`;
- CATS.forEach(ct=>{h+=`<tr class="grp"><td colspan="8">${t(ct)}</td></tr>`;Object.keys(S.ings).filter(i=>S.ings[i].cat===ct).sort((a,b)=>S.ings[a].name.localeCompare(S.ings[b].name)).forEach(id=>{const i=S.ings[id],u=unitCost(id),f=(k,v,extra)=>`data-act="ing" data-i="${id}" data-k="${k}" value="${v==null?'':esc(v)}" aria-label="${esc(i.name)} ${k}" ${extra||''}`;
-  h+=`<tr><td><input type="text" ${f('name',i.name)}></td><td><select data-act="ing" data-i="${id}" data-k="cat" aria-label="${t('cat')}">${CATS.map(c=>`<option value="${c}"${c===i.cat?' selected':''}>${t(c)}</option>`).join('')}</select></td>
+function viewIngs(){let h=`<section class="card"><div class="head">${hd('ings','ingsSet')}<button class="btn pri" data-act="iadd">${t('addIng')}</button></div><p class="hint">${t('ingHint')}</p>${qbox('ing')}<div class="scroll"><table data-qroot="ing"><thead><tr><th>${t('name')}</th><th>${t('cat')}</th><th>${t('unit')}</th><th>${t('supplier')}</th><th>${t('packSize')}</th><th>${t('packPrice')}</th><th>${t('unitCost')}</th><th>${t('stock')}</th></tr></thead><tbody>`;
+ CATS.forEach(ct=>{h+=`<tr class="grp" data-qg><td colspan="8">${t(ct)}</td></tr>`;Object.keys(S.ings).filter(i=>S.ings[i].cat===ct).sort((a,b)=>S.ings[a].name.localeCompare(S.ings[b].name)).forEach(id=>{const i=S.ings[id],u=unitCost(id),f=(k,v,extra)=>`data-act="ing" data-i="${id}" data-k="${k}" value="${v==null?'':esc(v)}" aria-label="${esc(i.name)} ${k}" ${extra||''}`;
+  h+=`<tr data-qi="${esc(i.name+' '+(i.supplier||''))}"><td><input type="text" ${f('name',i.name)}></td><td><select data-act="ing" data-i="${id}" data-k="cat" aria-label="${t('cat')}">${CATS.map(c=>`<option value="${c}"${c===i.cat?' selected':''}>${t(c)}</option>`).join('')}</select></td>
   <td><select data-act="ing" data-i="${id}" data-k="unit" aria-label="${t('unit')}"><option${i.unit==='g'?' selected':''}>g</option><option${i.unit==='pc'?' selected':''}>pc</option></select></td>
   <td><input type="text" ${f('supplier',i.supplier)}></td><td><input type="number" min="0" step="any" ${f('packSize',i.packSize)}></td><td><input type="number" min="0" step="0.01" ${f('packPrice',i.packPrice)}></td>
   <td>${u==null?'<span class="pill warn">?</span>':i.unit==='pc'?money(u)+'/pc':money(u*1000)+'/kg'}</td><td><input type="number" min="0" step="any" ${f('stock',i.stock||0)}></td></tr>`})});
@@ -622,7 +631,7 @@ const ACT={impPeriod:['sales','edit'],perDel:['sales','delete'],sale:['sales','e
 const allowed=a=>{const p=ACT[a];return !p||can(p[0],p[1])};
 function migrate(X){return addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X)))))))))))))))))))))))}
 function fixTab(){if(!okTab(tab)){tab=['sales','use','plan','inv','recipes','ings','cal','team'].find(okTab)||'sales'}if(!okTab(setTab))setTab=['recipes','ings','cal','team'].find(okTab)||setTab}
-function gate(){document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
+function gate(){applyQ();document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
  const sb2=document.querySelector('nav .setb');if(sb2&&!['recipes','ings','cal','team'].some(okTab))sb2.hidden=true;
  const w=document.getElementById('who');if(w&&me){w.hidden=false;w.innerHTML=`<span class="sync${syncState==='bad'?' bad':''}">${syncState==='saving'?t('saving'):''}</span><span>${esc(me.email)}</span><button class="btn sm" data-act="logout">${t('signOut')}</button>`}
  /* personal reminders: only Atakan sees them, each until he marks it done */
