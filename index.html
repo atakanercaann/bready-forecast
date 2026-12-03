@@ -445,6 +445,7 @@ function loadedDays(){if(!can('team','full'))return '';const have=Object.keys(S.
 async function backupNow(){try{const tbs=['ingredients','recipes','sales','name_map','special_days','plan_settings','periods'],out={app:'Bready Forecast',made:new Date().toISOString(),by:(me&&me.email)||'',tables:{}};
   const all=await Promise.all(tbs.map(fetchAll));tbs.forEach((tb,i)=>out.tables[tb]=all[i]);
   try{out.tables.invoices=await fetchAll('invoices')}catch(e){out.tables.invoices=[]}
+  try{out.tables.waste=await fetchAll('waste')}catch(e){}
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bready-forecast-backup-'+fmt(new Date())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
   msg=t('bkDone')+' '+tbs.map(tb=>out.tables[tb].length).reduce((x,y)=>x+y,0)+' '+t('bkRows')}catch(e){msg=t('bkErr')+' '+((e&&e.message)||e)}render(true)}
 /* the personal reminders belong to one account; the address itself is not kept in the code, only a fingerprint of it */
@@ -776,20 +777,22 @@ function viewTeam(){return `<section class="card">${pinfo('team')}</section>${ca
 function toast(m){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,4500)}
 
 /* table rows as plain strings, so two states can be compared */
-const WRITE={periods:'sales',ingredients:'ingredients',recipes:'recipes',sales:'sales',name_map:'sales',special_days:'calendar',plan_settings:'plan'};
-function rowsOf(X){const o={periods:{},ingredients:{},recipes:{},sales:{},name_map:{},special_days:{},plan_settings:{}};
+const WRITE={waste:'sales',periods:'sales',ingredients:'ingredients',recipes:'recipes',sales:'sales',name_map:'sales',special_days:'calendar',plan_settings:'plan'};
+let wasteTable=false;
+function rowsOf(X){const o={periods:{},ingredients:{},recipes:{},sales:{},name_map:{},special_days:{},plan_settings:{},waste:{}};
+ if(wasteTable)for(const k in X.waste||{})o.waste[k]=JSON.stringify(X.waste[k]);
  for(const k in X.periods||{})o.periods[k]=JSON.stringify(X.periods[k]);
  for(const k in X.ings)o.ingredients[k]=JSON.stringify(X.ings[k]);
  for(const k in X.recs)o.recipes[k]=JSON.stringify(X.recs[k]);
  for(const d in X.sales)for(const i in X.sales[d])if(X.sales[d][i]>0)o.sales[d+'|'+i]=String(X.sales[d][i]);
  for(const k in X.map||{})o.name_map[k]=String(X.map[k]);
  for(const d in X.tags)o.special_days[d]=JSON.stringify(X.tags[d]);
- if(X.plan)o.plan_settings.plan=JSON.stringify(X.plan);o.plan_settings.overrides=JSON.stringify(X.overrides||{});if(X.waste&&(Object.keys(X.waste).length||X.hadWaste))o.plan_settings.waste=JSON.stringify(X.waste);o.plan_settings.meta=JSON.stringify({v:X.v||0,sample:!!X.sample});
+ if(X.plan)o.plan_settings.plan=JSON.stringify(X.plan);o.plan_settings.overrides=JSON.stringify(X.overrides||{});if(wasteTable){if(X.hadWaste)o.plan_settings.waste=JSON.stringify(X.oldWaste||{})}else if(X.waste&&(Object.keys(X.waste).length||X.hadWaste))o.plan_settings.waste=JSON.stringify(X.waste);o.plan_settings.meta=JSON.stringify({v:X.v||0,sample:!!X.sample});
  return o}
-function rowFor(tb,k,v){if(tb==='ingredients'||tb==='recipes'||tb==='periods')return {id:k,data:JSON.parse(v)};
+function rowFor(tb,k,v){if(tb==='ingredients'||tb==='recipes'||tb==='periods'||tb==='waste')return {id:k,data:JSON.parse(v)};
  if(tb==='sales'){const i=k.indexOf('|');return {day:k.slice(0,i),item_id:k.slice(i+1),qty:+v}}
  if(tb==='name_map')return {square_name:k,target:v};if(tb==='special_days')return {day:k,data:JSON.parse(v)};return {key:k,data:JSON.parse(v)}}
-const PK={periods:'id',ingredients:'id',recipes:'id',sales:'day,item_id',name_map:'square_name',special_days:'day',plan_settings:'key'};
+const PK={waste:'id',periods:'id',ingredients:'id',recipes:'id',sales:'day,item_id',name_map:'square_name',special_days:'day',plan_settings:'key'};
 
 async function push(){if(!base)return;const cur=rowsOf(S);
  for(const tb in cur){if(!can(WRITE[tb],'edit'))continue;const a=cur[tb],b=base[tb],up=[],gone=[];
@@ -812,19 +815,23 @@ function showSync(){const el=document.querySelector('#who .sync');if(el){el.clas
 
 async function fetchAll(tb){let out=[];for(let from=0;;from+=1000){const {data,error}=await sb.from(tb).select('*').range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break}return out}
 async function pull(){const [ings,recs,sales,map,days,ps,pers]=await Promise.all(['ingredients','recipes','sales','name_map','special_days','plan_settings','periods'].map(fetchAll));
+ /* the waste table is there once supabase/04_waste.sql has been run; until then waste stays in one block in plan_settings */
+ let wrows=null;try{wrows=await fetchAll('waste')}catch(e){wrows=null}wasteTable=!!wrows;ACT.wadd=wasteTable?['sales','edit']:['plan','edit'];ACT.wdel=wasteTable?['sales','delete']:['plan','edit'];
  const X={periods:{},waste:{},lang:S?S.lang:'tr',ings:{},recs:{},sales:{},map:{},tags:{},overrides:{},plan:null,v:0,sample:false};
  pers.forEach(r=>X.periods[r.id]=r.data);ings.forEach(r=>X.ings[r.id]=r.data);recs.forEach(r=>X.recs[r.id]=r.data);
  sales.forEach(r=>{const q2=+r.qty;if(q2>0)(X.sales[r.day]=X.sales[r.day]||{})[r.item_id]=q2});
  map.forEach(r=>X.map[r.square_name]=r.target);days.forEach(r=>X.tags[r.day]=r.data);
- ps.forEach(r=>{if(r.key==='plan')X.plan=r.data;else if(r.key==='overrides')X.overrides=r.data||{};else if(r.key==='waste'){X.waste=r.data||{};X.hadWaste=true}else if(r.key==='meta'){X.v=(r.data&&r.data.v)||0;X.sample=!!(r.data&&r.data.sample)}});
+ ps.forEach(r=>{if(r.key==='plan')X.plan=r.data;else if(r.key==='overrides')X.overrides=r.data||{};else if(r.key==='waste'){X.oldWaste=r.data||{};X.hadWaste=true}else if(r.key==='meta'){X.v=(r.data&&r.data.v)||0;X.sample=!!(r.data&&r.data.sample)}});
+ if(wasteTable){wrows.forEach(r=>X.waste[r.id]=r.data);X.moveWaste=Object.keys(X.oldWaste||{}).filter(k=>!X.waste[k])}else X.waste=X.oldWaste||{};
  return X}
 /* reads everything again; keeps this device's own plan dates for people who may not change the shared plan */
 async function reload(quiet){try{const X=await pull(),lang=S.lang,myPlan=S.plan;base=rowsOf(X);
   if(!Object.keys(X.recs).length&&can('recipes','view')){await firstFill(X);return}
   const D=seed();X.plan=X.plan||D.plan;X.plan.ingBuffer=X.plan.ingBuffer||{};
-  const v0=X.v;S=migrate(X);S.lang=lang;if(!can('plan','edit')&&myPlan&&booted)S.plan=myPlan;
+  const v0=X.v;S=migrate(X);let moved=false;/* once the waste table exists, an admin's first load carries the old entries into it and empties the old block */
+  if(wasteTable&&X.hadWaste&&Object.keys(X.oldWaste||{}).length&&can('sales','edit')&&can('plan','edit')){(X.moveWaste||[]).forEach(k=>S.waste[k]=X.oldWaste[k]);S.oldWaste={};moved=true}delete S.moveWaste;S.lang=lang;if(!can('plan','edit')&&myPlan&&booted)S.plan=myPlan;
   if(!S.recs[selRec])selRec=Object.keys(S.recs)[0];
-  if(S.v!==v0&&can('recipes','edit'))save();
+  if((S.v!==v0&&can('recipes','edit'))||moved)save();
   if(!(quiet&&(tab==='inv'||tab==='team'))&&(!quiet||!document.activeElement||!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)))render(true)}
  catch(e){toast(t('loadErr')+' '+((e&&e.message)||e))}}
 /* an empty database: the first admin fills it with the starting recipes and ingredients */
