@@ -218,7 +218,7 @@ function q(n,unit){if(unit==='pc')return r1(n).toLocaleString()+' pc';if(Math.ab
 const money=n=>'$'+n.toFixed(2);
 
 /* ---------- starting data ---------- */
-function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},sample:false,v:26}}
+function seed(){const start=fmt(new Date());return {lang:'tr',ings:{},recs:{},sales:{},tags:{},overrides:{},plan:{start,end:addD(start,3),buffer:10,ingBuffer:{}},map:{},sample:false,v:27}}
 /* Recipes, ingredients and prices live in the database only (Supabase), never in this public file.
    Data changes from version 23 on go here as addV23(X){if(X.v>=23)return X; ...; X.v=23; return X} and into migrate(). */
 function addBread(X){return X}
@@ -263,6 +263,9 @@ function addV26(X){if(X.v>=26)return X;const R=X.recs||{},put=(id,ref,qty,unit)=
  put('plsch','p_spicy_ketchup',2,'oz');put('plsch','p_lime_cilantro_rice',200,'g');put('plsch','p_roasted_sweet_potato_wedges',100,'g');put('plsch','p_kohlrabi_coleslaw',50,'g');put('plsch','p_pickled_cucumber',50,'g');
  put('plchx','p_harissa_aioli',10,'g');put('plchx','p_lime_cilantro_rice',150,'g');put('plchx','p_roasted_sweet_potato_wedges',100,'g');put('plchx','p_sumac_onion',40,'g');put('plchx','p_ranch_dressing',2,'oz');
  X.v=26;return X}
+/* v27: Meatball Plate gets rice 200 g and marinara 3.5 oz (chef: 3-4 oz of sauce on average), 2 Dec 2026 */
+function addV27(X){if(X.v>=27)return X;const R=X.recs||{},r=R.plmeat,put=(ref,qty,unit)=>{if(r&&r.lines&&R[ref]&&!r.lines.some(l=>l.ref==='r:'+ref))r.lines.push({ref:'r:'+ref,qty,unit})};
+ put('p_lime_cilantro_rice',200,'g');put('p_house_marinara_for_meatballs',3.5,'oz');X.v=27;return X}
 
 /* ---------- special days ---------- */
 const hcache={};
@@ -641,7 +644,7 @@ const ACT={impPeriod:['sales','edit'],perDel:['sales','delete'],sale:['sales','e
  tagMode:['calendar','edit'],tagFactor:['calendar','edit'],tagAdd:['calendar','edit'],tagDel:['calendar','delete'],
  resetAll:['nobody','full']};
 const allowed=a=>{const p=ACT[a];return !p||can(p[0],p[1])};
-function migrate(X){return addV26(addV25(addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X)))))))))))))))))))))))))}
+function migrate(X){return addV27(addV26(addV25(addV24(addV23(addV22(addV21(addV20(addV19(addV18(addV17(addV16(addV15(addV14(addV13(addV12(addV11(addV10(addV9(addV8(addV7(addV6(addV5(addBread3(addBread2(addBread(X))))))))))))))))))))))))))}
 function fixTab(){if(!okTab(tab)){tab=['sales','use','plan','inv','recipes','ings','cal','team'].find(okTab)||'sales'}if(!okTab(setTab))setTab=['recipes','ings','cal','team'].find(okTab)||setTab}
 function gate(){applyQ();document.querySelectorAll('#app [data-act]').forEach(el=>{if(allowed(el.dataset.act))return;if(/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.disabled=true;else el.hidden=true});
  const sb2=document.querySelector('nav .setb');if(sb2&&!['recipes','ings','cal','team'].some(okTab))sb2.hidden=true;
