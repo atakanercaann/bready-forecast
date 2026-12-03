@@ -444,7 +444,7 @@ let Q={};
 const qbox=k=>`<input type="search" class="qin" data-q="${k}" value="${esc(Q[k]||'')}" placeholder="${S.lang==='tr'?'Ara…':'Search…'}" aria-label="${S.lang==='tr'?'Ara':'Search'}">`;
 function applyQ(){document.querySelectorAll('input[data-q]').forEach(inp=>{const k=inp.dataset.q,q=(Q[k]||'').trim().toLowerCase(),root=document.querySelector('[data-qroot="'+k+'"]');if(!root)return;
  let head=null,any=false;const close=()=>{if(head)head.classList.toggle('qhide',!!q&&!any)};
- root.querySelectorAll('[data-qg],[data-qi]').forEach(el=>{if(el.hasAttribute('data-qg')){close();head=el;any=false;return}const ok=!q||el.dataset.qi.toLowerCase().includes(q);el.classList.toggle('qhide',!ok);if(ok)any=true});close()})}
+ root.querySelectorAll('[data-qg],[data-qi]').forEach(el=>{if(el.hasAttribute('data-qg')){close();head=el;any=false;return}const ok=!q||el.dataset.qi.toLowerCase().includes(q);el.classList.toggle('qhide',!ok);const nx=el.nextElementSibling;if(nx&&nx.classList&&nx.classList.contains('sub'))nx.classList.toggle('qhide',!ok);if(ok)any=true});close()})}
 document.addEventListener('input',e=>{const el=e.target;if(el&&el.dataset&&el.dataset.q!=null){Q[el.dataset.q]=el.value;applyQ()}});
 /* ---------- views ---------- */
 function viewPlan(){const days=range(),ids=menuIds(),dem={};let portions=0;
@@ -562,7 +562,7 @@ async function readPdf(name,buf){await loadPdfJs();const doc=await pdfjsLib.getD
    if(!A)return;const row=mode==='mod'?{name:A+' · '+B,cat:A,qty:r.qty,date:null,mod:1}:{name:A,cat:'',qty:r.qty,date:null};if(r.qty>0)rows.push(row);pend.push(row)})}
  pend.forEach(p=>{if(!p.mod&&!p.cat)p.cat='?'});if(grand!=null){const s2=rows.filter(r=>!r.mod).reduce((x,y)=>x+y.qty,0);checks.push({cat:'TOTAL',sum:s2,tot:grand,ok:Math.abs(s2-grand)<0.001})}
  if(!rows.length)return null;return {file:name,rows,hasDates:false,from,to,checks}}
-function saveImp(){if(S.sample){S.sales={};S.overrides={};S.sample=false}const by={};imp.rows.forEach(r=>{const dd=imp.hasDates?r.date:imp.from;by[dd]=by[dd]||{};const v=resolve(r);if(!v||v==='x'||v==='auto')return;const q2=v.split('*');by[dd][q2[0]]=(by[dd][q2[0]]||0)+r.qty*(+q2[1]||1)});const ds=Object.keys(by).sort(),fMod=imp.rows.some(r=>r.mod),isModId=id=>!!(S.recs[id]&&S.recs[id].group==='Modifiers');
+function saveImp(){if(S.sample){S.sales={};S.overrides={};S.sample=false}const by={};imp.rows.forEach(r=>{const dd=imp.hasDates?r.date:imp.from;by[dd]=by[dd]||{};const v=resolve(r);if(!v||v==='x'||v==='auto')return;const q2=v.split('*');by[dd][q2[0]]=(by[dd][q2[0]]||0)+r.qty*(+q2[1]||1)});const ds=Object.keys(by).sort(),isModId=id=>!!(S.recs[id]&&S.recs[id].group==='Modifiers'),savedIds=[].concat(...ds.map(dd=>Object.keys(by[dd]))),fMod=imp.rows.some(r=>r.mod)||(savedIds.length>0&&savedIds.every(isModId));
   /* an item report and a modifier report of the same day add up: each file replaces only its own kind, so uploading the same file again does not double count */
   ds.forEach(dd=>{const keep={},old=S.sales[dd]||{};for(const id in old)if(isModId(id)!==fMod)keep[id]=old[id];S.sales[dd]=Object.assign(keep,by[dd])});msg=ds.length+' '+t('impSaved');salesDate=ds[ds.length-1];sFrom=ds[0];sTo=ds[ds.length-1];}
 /* several files picked at once: save the rest without a tap each, stopping at the first file that needs a decision */
